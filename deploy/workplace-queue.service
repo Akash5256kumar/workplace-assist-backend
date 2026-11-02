@@ -1,0 +1,17 @@
+[Unit]
+Description=Workplace Assist queue worker (TTS, speech, push)
+After=network.target redis-server.service mysql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/workplace-assist-backend
+ExecStart=/usr/bin/php8.4 artisan queue:work redis --sleep=2 --tries=3 --max-time=3600 --memory=96
+Restart=always
+RestartSec=3
+# Shared 1 GB droplet: keep this worker small.
+MemoryMax=160M
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

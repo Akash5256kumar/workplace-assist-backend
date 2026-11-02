@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Deploys this backend to the pilot server (workplace.139.59.24.22.nip.io).
+# Server-only files (.env, Firebase key, audio) are never overwritten.
+set -euo pipefail
+SERVER=${SERVER:-root@139.59.24.22}
+APP_DIR=/var/www/workplace-assist-backend
+cd "$(dirname "$0")/.."
+
+rsync -az --delete \
+  --exclude='.git/' --exclude='vendor/' --exclude='node_modules/' --exclude='.env' \
+  --exclude='.claude/' --exclude='.cursor/' --exclude='.mcp.json' --exclude='deploy/' \
+  --exclude='storage/logs/' --exclude='storage/app/private/' --exclude='storage/app/*.mp3' \
+  --exclude='storage/framework/cache/data/' --exclude='storage/framework/sessions/' \
+  --exclude='storage/framework/views/' --exclude='bootstrap/cache/*.php' \
+  ./ "$SERVER:$APP_DIR/"
+
+ssh "$SERVER" "set -e; cd $APP_DIR
+  COMPOSER_ALLOW_SUPERUSER=1 php8.4 \$(command -v composer) install --no-dev --optimize-autoloader --no-interaction --no-progress
+  chown -R www-data:www-data storage bootstrap/cache
+  sudo -u www-data php8.4 artisan migrate --force --no-interaction
+  sudo -u www-data php8.4 artisan optimize --no-interaction
+  systemctl restart workplace-queue workplace-reverb php8.4-fpm
+  curl -fsS -o /dev/null -w 'health: %{http_code}\n' https://workplace.139.59.24.22.nip.io/up"
