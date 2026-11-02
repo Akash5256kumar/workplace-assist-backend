@@ -27,7 +27,10 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             // SolutionBowl brand (BRD §15.1, §19): orange accent, grey neutrals.
-            ->brandName('Workplace Assist')
+            ->brandName('WorkMate')
+            ->brandLogo(fn (): string => asset('images/workmate-logo.png'))
+            ->brandLogoHeight('2.4rem')
+            ->favicon(fn (): string => asset('favicon.png'))
             ->colors([
                 'primary' => Color::hex('#F58634'),
                 'gray' => Color::Zinc,

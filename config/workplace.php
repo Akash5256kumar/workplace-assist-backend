@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Workplace Assist business configuration. Values the BRD leaves open are
+ * WorkMate business configuration. Values the BRD leaves open are
  * marked "SPEC OPEN ITEM" so the answer is a config change, not a code change.
  */
 return [
