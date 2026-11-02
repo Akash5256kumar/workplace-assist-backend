@@ -7,6 +7,7 @@ use App\Enums\NotificationType;
 use App\Enums\ProcessingStatus;
 use App\Enums\RequestStatus;
 use App\Events\RequestUpdated;
+use App\Jobs\CancelIncomingRequestAlert;
 use App\Jobs\GenerateRequestAudio;
 use App\Jobs\NotifyNewRequest;
 use App\Models\RequestCategory;
@@ -163,7 +164,8 @@ class RequestLifecycle
      */
     private function transition(ServiceRequest $request, User $actor, callable $change, callable $afterCommit): ServiceRequest
     {
-        $updated = DB::transaction(function () use ($request, $actor, $change): ServiceRequest {
+        $from = $request->status;
+        $updated = DB::transaction(function () use ($request, $actor, $change, &$from): ServiceRequest {
             // Row lock prevents duplicate acceptance (BRD §13.3).
             $locked = ServiceRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
             $from = $locked->status;
@@ -175,6 +177,10 @@ class RequestLifecycle
         });
 
         $afterCommit($updated);
+        // Any move out of Pending silences the assistant's incoming alert.
+        if ($from === RequestStatus::Pending) {
+            CancelIncomingRequestAlert::dispatch($updated->id);
+        }
         RequestUpdated::dispatch($updated->id, $updated->employee_id, $updated->assistant_id);
 
         return $updated;

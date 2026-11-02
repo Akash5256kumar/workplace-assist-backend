@@ -2,8 +2,10 @@
 
 namespace App\Jobs;
 
+use App\Enums\NotificationType;
 use App\Models\AppNotification;
 use App\Models\Device;
+use App\Services\Push\IncomingRequestAlert;
 use App\Services\Push\PushMessage;
 use App\Services\Push\PushSender;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -49,15 +51,17 @@ class SendPushNotification implements ShouldQueue
         ];
         $key = 'notifications.'.$notification->type->value;
 
-        $invalid = $sender->send($tokens, new PushMessage(
-            __($key.'.title', $replace, $locale),
-            __($key.'.body', $replace, $locale),
-            [
-                'type' => $notification->type->value,
-                'requestId' => (string) $notification->request_id,
-                'notificationId' => (string) $notification->id,
-            ],
-        ));
+        $invalid = $sender->send($tokens, $notification->type === NotificationType::NewRequest
+            ? IncomingRequestAlert::message($notification, __($key.'.title', $replace, $locale), __($key.'.body', $replace, $locale))
+            : new PushMessage(
+                __($key.'.title', $replace, $locale),
+                __($key.'.body', $replace, $locale),
+                [
+                    'type' => $notification->type->value,
+                    'requestId' => (string) $notification->request_id,
+                    'notificationId' => (string) $notification->id,
+                ],
+            ));
 
         if ($invalid !== []) {
             Device::query()->whereIn('token', $invalid)->delete();

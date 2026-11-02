@@ -20,7 +20,7 @@ class NotificationsTest extends TestCase
 
         $this->api($employee)->postJson('/api/v1/requests', ['categoryId' => $this->category()->id])->assertCreated();
 
-        $push = collect($this->sentPushes)->firstWhere('message.data.type', 'new_request');
+        $push = collect($this->sentPushes)->firstWhere('message.data.type', 'incoming_request');
         $this->assertSame('নতুন অনুরোধ', $push['message']->title);
         $this->assertSame('Akash Kumar চা চেয়েছেন', $push['message']->body);
         $list = $this->api($assistant)->getJson('/api/v1/notifications')->assertOk()

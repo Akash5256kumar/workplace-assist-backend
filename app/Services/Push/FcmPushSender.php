@@ -22,6 +22,17 @@ class FcmPushSender implements PushSender
             return [];
         }
 
+        if ($message->dataOnly) {
+            // High priority wakes the app even when it is killed or in Doze, so it
+            // can ring the full-screen incoming-request alert itself.
+            $cloudMessage = CloudMessage::new()
+                ->withData($message->data)
+                ->withAndroidConfig(AndroidConfig::fromArray(['priority' => 'high', 'ttl' => '600s']));
+            $report = $this->messaging->sendMulticast($cloudMessage, $tokens);
+
+            return array_values(array_merge($report->invalidTokens(), $report->unknownTokens()));
+        }
+
         $cloudMessage = CloudMessage::new()
             ->withNotification(Notification::create($message->title, $message->body))
             ->withData($message->data)
