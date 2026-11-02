@@ -6,10 +6,29 @@ use App\Models\ServiceRequest;
 use App\Models\User;
 
 /**
- * Employees only see their own requests; the assistant only those assigned to them.
+ * Employees only see their own requests; the assistant only those assigned
+ * to them; admins can only view (web panel).
  */
 class ServiceRequestPolicy
 {
+    /**
+     * Admins may look at every request in the web panel (FR-30) but never
+     * change one: status changes go through the app's lifecycle rules.
+     */
+    public function before(User $user, string $ability): ?bool
+    {
+        if ($user->isAdmin()) {
+            return in_array($ability, ['viewAny', 'view'], true);
+        }
+
+        return null;
+    }
+
+    public function viewAny(User $user): bool
+    {
+        return false;
+    }
+
     public function view(User $user, ServiceRequest $request): bool
     {
         return $this->ownsAsEmployee($user, $request) || $this->assignedAssistant($user, $request);

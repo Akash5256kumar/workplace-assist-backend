@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Enums\Language;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,7 +23,7 @@ use Laravel\Sanctum\HasApiTokens;
  */
 #[Fillable(['name', 'phone', 'email', 'password', 'role', 'employee_code', 'department_id', 'designation_id', 'location_id', 'preferred_language', 'is_active', 'avatar_path'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
@@ -80,6 +82,15 @@ class User extends Authenticatable
     public function devices(): HasMany
     {
         return $this->hasMany(Device::class);
+    }
+
+    /**
+     * Only active admins may use the web panel (BRD §4.3); employees and the
+     * assistant use the mobile app.
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->isAdmin() && $this->is_active;
     }
 
     public function isEmployee(): bool

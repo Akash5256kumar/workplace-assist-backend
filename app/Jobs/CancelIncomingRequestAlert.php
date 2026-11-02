@@ -24,7 +24,10 @@ class CancelIncomingRequestAlert implements ShouldQueue
      */
     public array $backoff = [2, 10];
 
-    public function __construct(public readonly int $requestId) {}
+    /**
+     * @param  int|null  $assistantId  whose devices to silence; defaults to the request's assistant
+     */
+    public function __construct(public readonly int $requestId, public readonly ?int $assistantId = null) {}
 
     public function handle(PushSender $sender): void
     {
@@ -32,7 +35,7 @@ class CancelIncomingRequestAlert implements ShouldQueue
         if ($request === null) {
             return;
         }
-        $tokens = Device::query()->where('user_id', $request->assistant_id)->where('platform', 'android')->pluck('token')->all();
+        $tokens = Device::query()->where('user_id', $this->assistantId ?? $request->assistant_id)->where('platform', 'android')->pluck('token')->all();
         if ($tokens === []) {
             return;
         }

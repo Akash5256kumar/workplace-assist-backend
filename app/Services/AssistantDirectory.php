@@ -3,12 +3,16 @@
 namespace App\Services;
 
 use App\Enums\AssistantAvailability;
+use App\Enums\NotificationType;
 use App\Enums\RequestStatus;
+use App\Events\RequestUpdated;
+use App\Jobs\CancelIncomingRequestAlert;
 use App\Models\OfficeAssistantSetting;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Support\ApiException;
 use App\Support\ErrorCode;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The single designated Office Assistant (BRD §13.3). Admin can switch the
@@ -45,16 +49,40 @@ class AssistantDirectory
         return $setting->refresh()->load('user');
     }
 
+    public function __construct(private readonly NotificationCenter $notifications) {}
+
     /**
-     * Decision #2: designate another assistant and hand over the pending queue.
+     * Decision #2: designate another assistant and hand over the pending
+     * queue. The previous assistant's alerts stop and the new one's ring.
+     *
+     * @return int Number of pending requests handed over.
      */
-    public function designate(User $assistant): void
+    public function designate(User $assistant): int
     {
-        OfficeAssistantSetting::query()->where('is_designated', true)->update(['is_designated' => false]);
-        OfficeAssistantSetting::query()->updateOrCreate(['user_id' => $assistant->id], ['is_designated' => true]);
-        ServiceRequest::query()
-            ->where('status', RequestStatus::Pending)
-            ->where('assistant_id', '!=', $assistant->id)
-            ->update(['assistant_id' => $assistant->id]);
+        $moved = DB::transaction(function () use ($assistant) {
+            OfficeAssistantSetting::query()->where('is_designated', true)->update(['is_designated' => false]);
+            OfficeAssistantSetting::query()->updateOrCreate(['user_id' => $assistant->id], ['is_designated' => true]);
+            $pending = ServiceRequest::query()
+                ->where('status', RequestStatus::Pending)
+                ->where('assistant_id', '!=', $assistant->id)
+                ->lockForUpdate()
+                ->get();
+            foreach ($pending as $request) {
+                $previous = $request->assistant_id;
+                $request->update(['assistant_id' => $assistant->id]);
+                $request->statusLogs()->create(['from_status' => RequestStatus::Pending, 'to_status' => RequestStatus::Pending, 'note' => "reassigned from user {$previous}"]);
+                $request->setAttribute('previous_assistant_id', $previous);
+            }
+
+            return $pending;
+        });
+
+        foreach ($moved as $request) {
+            CancelIncomingRequestAlert::dispatch($request->id, $request->getAttribute('previous_assistant_id'));
+            $this->notifications->notify($assistant, NotificationType::NewRequest, $request->refresh());
+            event(RequestUpdated::for($request));
+        }
+
+        return $moved->count();
     }
 }
