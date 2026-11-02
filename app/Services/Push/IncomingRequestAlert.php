@@ -35,6 +35,8 @@ final class IncomingRequestAlert
             'categoryHi' => (string) ($category['hi'] ?? ''),
             'iconKey' => $request->category->icon_key,
             'instructions' => (string) $request->additional_note,
+            'quantity' => (string) ($request->quantity ?? ''),
+            'guestCount' => (string) ($request->guest_count ?? ''),
             'locale' => $notification->user->preferred_language->value,
             'createdAt' => $request->created_at->toIso8601ZuluString(),
             'notificationId' => (string) $notification->id,

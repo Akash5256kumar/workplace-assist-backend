@@ -26,6 +26,8 @@ class ServiceRequestResource extends JsonResource
             'status' => $this->status->value,
             'createdAt' => $this->created_at->toIso8601ZuluString(),
             'instructions' => $this->additional_note,
+            'quantity' => $this->quantity,
+            'guestCount' => $this->guest_count,
             'assistantId' => (string) $this->assistant_id,
             'assistantName' => $this->assistant->name,
             'category' => RequestCategoryResource::make($this->category)->resolve($request),

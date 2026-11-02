@@ -66,6 +66,8 @@ class ServiceRequestController extends Controller
             $request->integer('categoryId'),
             $request->input('instructions'),
             $request->header('Idempotency-Key'),
+            $request->filled('quantity') ? $request->integer('quantity') : null,
+            $request->filled('guestCount') ? $request->integer('guestCount') : null,
         );
 
         return ApiResponse::ok($this->present($created, $request), 201);

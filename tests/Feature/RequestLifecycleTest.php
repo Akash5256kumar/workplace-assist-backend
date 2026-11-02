@@ -154,4 +154,28 @@ class RequestLifecycleTest extends TestCase
         $this->api($this->employee)->getJson('/api/v1/office-assistant/status')->assertJsonPath('data.availability', 'on_break');
         $this->assertSame('pending', $request->refresh()->status->value);
     }
+
+    public function test_optional_quantity_and_guest_count_reach_the_assistant(): void
+    {
+        $response = $this->api($this->employee)->postJson('/api/v1/requests', [
+            'categoryId' => $this->category()->id,
+            'quantity' => 2,
+            'guestCount' => 3,
+        ])->assertCreated()->assertJsonPath('data.quantity', 2)->assertJsonPath('data.guestCount', 3);
+
+        $request = ServiceRequest::query()->with('audio')->findOrFail((int) $response->json('data.id'));
+        $this->assertStringContainsString('Quantity 2 chahiye. 3 guests aaye hain.', $request->audio->script_text);
+        $this->api($this->assistant)->getJson('/api/v1/requests?scope=queue')
+            ->assertJsonPath('data.0.quantity', 2)
+            ->assertJsonPath('data.0.guestCount', 3);
+    }
+
+    public function test_quantity_and_guests_are_optional_and_bounded(): void
+    {
+        $this->api($this->employee)->postJson('/api/v1/requests', ['categoryId' => $this->category()->id])
+            ->assertCreated()->assertJsonPath('data.quantity', null)->assertJsonPath('data.guestCount', null);
+
+        $this->assertApiError($this->api($this->employee)->postJson('/api/v1/requests', ['categoryId' => $this->category()->id, 'quantity' => 0]), 422, 'VALIDATION_ERROR');
+        $this->assertApiError($this->api($this->employee)->postJson('/api/v1/requests', ['categoryId' => $this->category()->id, 'guestCount' => 51]), 422, 'VALIDATION_ERROR');
+    }
 }

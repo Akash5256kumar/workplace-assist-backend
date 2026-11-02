@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * An office assistance request (FR-03). Named ServiceRequest to avoid clashing with HTTP Request.
  */
 #[Table('requests')]
-#[Fillable(['request_number', 'employee_id', 'assistant_id', 'category_id', 'location_id', 'employee_snapshot', 'additional_note', 'status', 'accepted_at', 'completed_at', 'declined_at', 'cancelled_at', 'decline_reason', 'decline_note', 'idempotency_key', 'assistant_notified_at'])]
+#[Fillable(['request_number', 'employee_id', 'assistant_id', 'category_id', 'location_id', 'employee_snapshot', 'additional_note', 'quantity', 'guest_count', 'status', 'accepted_at', 'completed_at', 'declined_at', 'cancelled_at', 'decline_reason', 'decline_note', 'idempotency_key', 'assistant_notified_at'])]
 class ServiceRequest extends Model
 {
     /** @use HasFactory<ServiceRequestFactory> */
@@ -32,6 +32,8 @@ class ServiceRequest extends Model
     {
         return [
             'employee_snapshot' => 'array',
+            'quantity' => 'integer',
+            'guest_count' => 'integer',
             'status' => RequestStatus::class,
             'decline_reason' => DeclineReason::class,
             'accepted_at' => 'datetime',

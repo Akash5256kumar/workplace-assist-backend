@@ -29,7 +29,7 @@ class RequestLifecycle
         private readonly NotificationCenter $notifications,
     ) {}
 
-    public function create(User $employee, int $categoryId, ?string $instructions, ?string $idempotencyKey): ServiceRequest
+    public function create(User $employee, int $categoryId, ?string $instructions, ?string $idempotencyKey, ?int $quantity = null, ?int $guestCount = null): ServiceRequest
     {
         if ($idempotencyKey !== null) {
             $existing = ServiceRequest::query()->where('employee_id', $employee->id)->where('idempotency_key', $idempotencyKey)->first();
@@ -60,7 +60,7 @@ class RequestLifecycle
 
         $note = trim((string) $instructions);
 
-        $request = DB::transaction(function () use ($employee, $category, $assistant, $note, $idempotencyKey): ServiceRequest {
+        $request = DB::transaction(function () use ($employee, $category, $assistant, $note, $idempotencyKey, $quantity, $guestCount): ServiceRequest {
             $request = ServiceRequest::query()->create([
                 'request_number' => 'pending-'.uniqid(),
                 'employee_id' => $employee->id,
@@ -77,6 +77,8 @@ class RequestLifecycle
                     'room' => $employee->location->room,
                 ],
                 'additional_note' => $note === '' ? null : $note,
+                'quantity' => $quantity,
+                'guest_count' => $guestCount,
                 'status' => RequestStatus::Pending,
                 'idempotency_key' => $idempotencyKey,
             ]);

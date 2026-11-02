@@ -24,6 +24,12 @@ class HinglishScript
             $employee['room'],
         );
 
+        if ($request->quantity !== null) {
+            $script .= sprintf(' Quantity %d chahiye.', $request->quantity);
+        }
+        if ($request->guest_count !== null) {
+            $script .= sprintf(' %d guests aaye hain.', $request->guest_count);
+        }
         if (filled($request->additional_note)) {
             $script .= ' Instructions: '.$request->additional_note;
         }

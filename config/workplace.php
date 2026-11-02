@@ -25,6 +25,9 @@ return [
         'duplicate_window_seconds' => 5,
         'number_prefix' => 'WA-',
         'max_instructions_length' => 200,
+        // Optional steppers on the request sheet.
+        'max_quantity' => 20,
+        'max_guest_count' => 50,
         'max_text_length' => 300,
         // BRD §28.9: 60 s voice limit confirmed by the client (2026-11-02).
         'voice_min_ms' => 1000,
