@@ -13,8 +13,11 @@ return [
         'ttl_minutes' => 5,
         'max_attempts' => 5,
         'resend_after_seconds' => 30,
-        // Accepted in local/testing only, mirrors the Flutter mock (123456).
+        // Accepted in local/testing, mirrors the Flutter mock (123456).
         'fixed_code' => env('OTP_FIXED_CODE'),
+        // Pilot only: also accept the fixed code in production (no SMS provider yet).
+        // Anyone who knows a registered number can sign in while this is on.
+        'fixed_code_in_production' => (bool) env('OTP_FIXED_CODE_ENABLED', false),
     ],
 
     'requests' => [

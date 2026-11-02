@@ -86,7 +86,7 @@ class OtpService
     private function generateCode(): string
     {
         $fixed = config('workplace.otp.fixed_code');
-        if ($fixed && app()->environment(['local', 'testing'])) {
+        if ($fixed && (app()->environment(['local', 'testing']) || config('workplace.otp.fixed_code_in_production'))) {
             return (string) $fixed;
         }
 
