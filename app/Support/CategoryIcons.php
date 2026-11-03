@@ -15,5 +15,7 @@ final class CategoryIcons
         'documents' => 'Document',
         'cleaning' => 'Cleaning',
         'other' => 'Plus (other)',
+        // The one-tap bell's category (contract v3 §1); never shown in the app's grid.
+        'call' => 'Bell (call to cabin)',
     ];
 }

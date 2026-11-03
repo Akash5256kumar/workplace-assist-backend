@@ -18,7 +18,12 @@ class CatalogController extends Controller
 {
     public function categories(Request $request): JsonResponse
     {
-        $categories = RequestCategory::query()->where('is_active', true)->orderBy('sort_order')->get();
+        // The bell's category has its own button, not a tile in the grid (contract v3 §1).
+        $categories = RequestCategory::query()
+            ->where('is_active', true)
+            ->where('icon_key', '!=', RequestCategory::CALL_ICON)
+            ->orderBy('sort_order')
+            ->get();
 
         return ApiResponse::ok(RequestCategoryResource::collection($categories)->resolve($request));
     }

@@ -27,7 +27,11 @@ class FcmPushSender implements PushSender
             // can ring the full-screen incoming-request alert itself.
             $cloudMessage = CloudMessage::new()
                 ->withData($message->data)
-                ->withAndroidConfig(AndroidConfig::fromArray(['priority' => 'high', 'ttl' => '600s']));
+                ->withAndroidConfig(AndroidConfig::fromArray(array_filter([
+                    'priority' => 'high',
+                    'ttl' => '600s',
+                    'collapse_key' => $message->collapseKey,
+                ])));
             $report = $this->messaging->sendMulticast($cloudMessage, $tokens);
 
             return array_values(array_merge($report->invalidTokens(), $report->unknownTokens()));

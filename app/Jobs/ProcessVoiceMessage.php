@@ -14,8 +14,9 @@ use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /**
- * Assistant voice message → detect language → transcribe → translate to
- * English (FR-24). The original audio is never deleted (§11.1).
+ * Voice message from either side → detect language → transcribe → translate
+ * into the recipient's language (FR-24, contract v3 §3–4). The original
+ * audio is never deleted (§11.1).
  */
 class ProcessVoiceMessage implements ShouldQueue
 {
@@ -33,15 +34,15 @@ class ProcessVoiceMessage implements ShouldQueue
     public function handle(SpeechToText $stt, Translator $translator, AudioStorage $storage, RequestMessaging $messaging): void
     {
         $message = RequestMessage::query()->with('request')->findOrFail($this->messageId);
+        $target = $message->recipient()->preferred_language->value;
         $transcript = $stt->transcribe($storage->get((string) $message->audio_path));
-        $translation = $transcript->language === 'en'
-            ? ['text' => $transcript->text, 'sourceLanguage' => 'en']
-            : $translator->toEnglish($transcript->text, $transcript->language);
+        $translation = $translator->translate($transcript->text, $target, $transcript->language);
 
         $message->update([
             'source_language' => $transcript->language,
             'transcription' => $transcript->text,
             'translated_text' => $translation['text'],
+            'translation_language' => $target,
             'processing_status' => ProcessingStatus::Completed,
         ]);
         $messaging->notifyRecipient($message);

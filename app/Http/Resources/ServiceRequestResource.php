@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\UserRole;
 use App\Models\ServiceRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -26,6 +27,10 @@ class ServiceRequestResource extends JsonResource
             'status' => $this->status->value,
             'createdAt' => $this->created_at->toIso8601ZuluString(),
             'instructions' => $this->additional_note,
+            // Into the assigned assistant's language (contract v3 §4).
+            'instructionsTranslation' => $this->instructions_translation,
+            'instructionsTranslationLanguage' => $this->instructions_translation_language,
+            'isCall' => $this->isCall(),
             'quantity' => $this->quantity,
             'guestCount' => $this->guest_count,
             'assistantId' => (string) $this->assistant_id,
@@ -44,10 +49,23 @@ class ServiceRequestResource extends JsonResource
             'messages' => RequestMessageResource::collection($this->messages)->resolve($request),
             'acceptedAt' => $this->accepted_at?->toIso8601ZuluString(),
             'completedAt' => $this->completed_at?->toIso8601ZuluString(),
+            'completedByRole' => $this->completedByRole(),
             'declinedAt' => $this->declined_at?->toIso8601ZuluString(),
             'cancelledAt' => $this->cancelled_at?->toIso8601ZuluString(),
             'declineReason' => $this->decline_reason?->value,
             'declineNote' => $this->decline_note,
         ];
+    }
+
+    /**
+     * 'employee' | 'office_assistant' | null (contract v3 §2).
+     */
+    private function completedByRole(): ?string
+    {
+        return match (true) {
+            $this->completed_by === null => null,
+            $this->completed_by === $this->employee_id => UserRole::Employee->value,
+            default => UserRole::OfficeAssistant->value,
+        };
     }
 }

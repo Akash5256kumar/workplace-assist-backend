@@ -48,6 +48,10 @@ class ServiceRequestInfolist
                 TextEntry::make('guest_count')->label('Guests')->placeholder('Not set'),
                 TextEntry::make('assistant.name')->label('Office Assistant'),
                 TextEntry::make('additional_note')->label('Instructions')->placeholder('No instructions')->columnSpanFull(),
+                TextEntry::make('instructions_translation')
+                    ->label(fn (ServiceRequest $record): string => 'Instructions translation ('.strtoupper((string) $record->instructions_translation_language).')')
+                    ->visible(fn (ServiceRequest $record): bool => filled($record->instructions_translation) && $record->instructions_translation !== $record->additional_note)
+                    ->columnSpanFull(),
                 TextEntry::make('created_at')->label('Sent')->dateTime('d M Y, h:i A'),
                 TextEntry::make('accepted_at')->label('Accepted')->dateTime('d M Y, h:i A')->placeholder('—'),
                 TextEntry::make('closed')
@@ -107,7 +111,7 @@ class ServiceRequestInfolist
                             ->visible(fn (RequestMessage $record): bool => filled($record->transcription))
                             ->columnSpanFull(),
                         TextEntry::make('translated_text')
-                            ->label('English translation')
+                            ->label(fn (RequestMessage $record): string => 'Translation ('.strtoupper((string) ($record->translation_language ?? 'en')).')')
                             ->visible(fn (RequestMessage $record): bool => filled($record->translated_text))
                             ->columnSpanFull(),
                     ]),

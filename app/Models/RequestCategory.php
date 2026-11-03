@@ -17,6 +17,11 @@ class RequestCategory extends Model
     use HasFactory;
 
     /**
+     * Icon key of the one-tap bell's category; hidden from the request grid.
+     */
+    public const CALL_ICON = 'call';
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, mixed>

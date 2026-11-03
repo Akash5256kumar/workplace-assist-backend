@@ -38,12 +38,14 @@ Route::middleware(['auth:sanctum', EnsureRole::class.':employee,office_assistant
 
     Route::get('requests', [ServiceRequestController::class, 'index'])->name('requests.index');
     Route::post('requests', [ServiceRequestController::class, 'store'])->name('requests.store');
+    Route::post('requests/call', [ServiceRequestController::class, 'call'])->name('requests.call');
     Route::prefix('requests/{serviceRequest}')->name('requests.')->group(function () {
         Route::get('/', [ServiceRequestController::class, 'show'])->name('show');
         Route::post('accept', [ServiceRequestController::class, 'accept'])->name('accept');
         Route::post('decline', [ServiceRequestController::class, 'decline'])->name('decline');
         Route::post('complete', [ServiceRequestController::class, 'complete'])->name('complete');
         Route::post('cancel', [ServiceRequestController::class, 'cancel'])->name('cancel');
+        Route::post('acknowledge', [ServiceRequestController::class, 'acknowledge'])->name('acknowledge');
         Route::get('audio', [ServiceRequestController::class, 'audio'])->name('audio');
         Route::post('audio/retry', [ServiceRequestController::class, 'retryAudio'])->name('audio.retry');
         Route::get('messages', [RequestMessageController::class, 'index'])->name('messages.index');

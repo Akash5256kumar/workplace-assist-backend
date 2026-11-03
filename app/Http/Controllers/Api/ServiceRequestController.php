@@ -73,6 +73,17 @@ class ServiceRequestController extends Controller
         return ApiResponse::ok($this->present($created, $request), 201);
     }
 
+    /**
+     * Contract v3 §1: one-tap bell, "call me to my cabin". No body.
+     */
+    public function call(Request $request): JsonResponse
+    {
+        $this->requireEmployee($request->user());
+        $created = $this->lifecycle->createCall($request->user(), $request->header('Idempotency-Key'));
+
+        return ApiResponse::ok($this->present($created, $request), 201);
+    }
+
     public function show(Request $request, ServiceRequest $serviceRequest): JsonResponse
     {
         Gate::authorize('view', $serviceRequest);
@@ -102,7 +113,7 @@ class ServiceRequestController extends Controller
 
     public function complete(Request $request, ServiceRequest $serviceRequest): JsonResponse
     {
-        Gate::authorize('handle', $serviceRequest);
+        Gate::authorize('complete', $serviceRequest);
 
         return ApiResponse::ok($this->present($this->lifecycle->complete($request->user(), $serviceRequest), $request));
     }
@@ -112,6 +123,16 @@ class ServiceRequestController extends Controller
         Gate::authorize('cancel', $serviceRequest);
 
         return ApiResponse::ok($this->present($this->lifecycle->cancel($request->user(), $serviceRequest), $request));
+    }
+
+    /**
+     * Contract v3 §5: the assistant has seen the employee's new information.
+     */
+    public function acknowledge(Request $request, ServiceRequest $serviceRequest): JsonResponse
+    {
+        Gate::authorize('handle', $serviceRequest);
+
+        return ApiResponse::ok($this->present($this->lifecycle->acknowledgeUpdates($serviceRequest), $request));
     }
 
     public function audio(Request $request, ServiceRequest $serviceRequest): JsonResponse

@@ -34,8 +34,12 @@ class RequestMessageResource extends JsonResource
             'audioUrl' => app(AudioStorage::class)->url($this->audio_path),
             'audioDurationMs' => $this->audio_duration_ms,
             'transcription' => $this->transcription,
+            // In the recipient's preferred language (contract v3 §4).
             'translation' => $this->translated_text,
+            'translationLanguage' => $this->translation_language,
             'sourceLanguage' => $this->source_language,
+            'needsAcknowledgement' => $this->needsAcknowledgement(),
+            'acknowledgedAt' => $this->acknowledged_at?->toIso8601ZuluString(),
         ];
     }
 }

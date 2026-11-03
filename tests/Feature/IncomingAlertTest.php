@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\Language;
+use App\Jobs\SendPushNotification;
+use App\Models\AppNotification;
 use App\Models\Device;
 use App\Models\ServiceRequest;
 use App\Models\User;
@@ -56,8 +58,11 @@ class IncomingAlertTest extends TestCase
         $this->assertSame((string) $request->id, $alert->data['requestId']);
         $this->assertSame('Akash Kumar', $alert->data['employeeName']);
         $this->assertSame('চা', $alert->data['categoryBn']);
-        $this->assertSame('Two cups of tea.', $alert->data['instructions']);
+        // Instructions in the assistant's language (contract v3 §6).
+        $this->assertSame('(bn) Two cups of tea.', $alert->data['instructions']);
+        $this->assertSame('0', $alert->data['isCall']);
         $this->assertSame('bn', $alert->data['locale']);
+        $this->assertSame('request-'.$request->id, $alert->collapseKey);
         foreach ($alert->data as $value) {
             $this->assertIsString($value, 'FCM data values must be strings');
         }
@@ -75,6 +80,21 @@ class IncomingAlertTest extends TestCase
         $cancels = $this->pushesOfType('incoming_request_cancel');
         $this->assertSame([(string) $accepted->id, (string) $cancelled->id], array_map(fn (array $push) => $push['message']->data['requestId'], $cancels));
         $this->assertTrue($cancels[0]['message']->dataOnly);
+        $this->assertSame('request-'.$accepted->id, $cancels[0]['message']->collapseKey);
+    }
+
+    public function test_incoming_push_is_skipped_once_the_request_is_no_longer_pending(): void
+    {
+        $request = $this->createRequest();
+        $notification = AppNotification::query()->where('type', 'new_request')->firstOrFail();
+        $this->api($this->assistant)->postJson("/api/v1/requests/{$request->id}/accept")->assertOk();
+        $this->sentPushes = [];
+
+        // e.g. the push job was delayed until after the assistant accepted.
+        SendPushNotification::dispatchSync($notification->id);
+
+        $this->assertSame([], $this->pushesOfType('incoming_request'));
+        $this->assertSame('skipped', $notification->refresh()->push_status);
     }
 
     public function test_completing_an_accepted_request_sends_no_extra_cancel(): void

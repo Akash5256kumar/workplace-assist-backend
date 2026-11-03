@@ -39,6 +39,14 @@ class ServiceRequestPolicy
         return $this->assignedAssistant($user, $request);
     }
 
+    /**
+     * Contract v3 §2: either side may complete; the lifecycle checks the status.
+     */
+    public function complete(User $user, ServiceRequest $request): bool
+    {
+        return $this->ownsAsEmployee($user, $request) || $this->assignedAssistant($user, $request);
+    }
+
     public function cancel(User $user, ServiceRequest $request): bool
     {
         return $this->ownsAsEmployee($user, $request);

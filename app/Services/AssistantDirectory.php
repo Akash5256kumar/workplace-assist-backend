@@ -7,6 +7,7 @@ use App\Enums\NotificationType;
 use App\Enums\RequestStatus;
 use App\Events\RequestUpdated;
 use App\Jobs\CancelIncomingRequestAlert;
+use App\Jobs\TranslateRequestInstructions;
 use App\Models\OfficeAssistantSetting;
 use App\Models\ServiceRequest;
 use App\Models\User;
@@ -79,6 +80,10 @@ class AssistantDirectory
 
         foreach ($moved as $request) {
             CancelIncomingRequestAlert::dispatch($request->id, $request->getAttribute('previous_assistant_id'));
+            // Instructions follow the new assistant's language (no-op when it is the same).
+            if ($request->additional_note !== null) {
+                TranslateRequestInstructions::dispatch($request->id);
+            }
             $this->notifications->notify($assistant, NotificationType::NewRequest, $request->refresh());
             event(RequestUpdated::for($request));
         }

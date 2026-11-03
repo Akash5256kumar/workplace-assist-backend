@@ -42,9 +42,12 @@ class RequestMessageController extends Controller
         return ApiResponse::ok(RequestMessageResource::make($message->load('sender'))->resolve($request), 201);
     }
 
+    /**
+     * Voice from either side (contract v3 §3); who may still message is checked by the service.
+     */
     public function storeAudio(StoreAudioMessageRequest $request, ServiceRequest $serviceRequest): JsonResponse
     {
-        Gate::authorize('handle', $serviceRequest);
+        Gate::authorize('view', $serviceRequest);
         $message = $this->messaging->sendVoice($request->user(), $serviceRequest, $request->file('audio'), $request->integer('durationMs'));
 
         return ApiResponse::ok(RequestMessageResource::make($message->load('sender'))->resolve($request), 201);

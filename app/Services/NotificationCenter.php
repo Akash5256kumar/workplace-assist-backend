@@ -6,6 +6,7 @@ use App\Enums\NotificationType;
 use App\Events\NotificationCreated;
 use App\Jobs\SendPushNotification;
 use App\Models\AppNotification;
+use App\Models\RequestMessage;
 use App\Models\ServiceRequest;
 use App\Models\User;
 
@@ -15,7 +16,10 @@ use App\Models\User;
  */
 class NotificationCenter
 {
-    public function notify(User $recipient, NotificationType $type, ServiceRequest $request): AppNotification
+    /**
+     * @param  RequestMessage|null  $message  for message types: adds its preview (contract v3 §8)
+     */
+    public function notify(User $recipient, NotificationType $type, ServiceRequest $request, ?RequestMessage $message = null): AppNotification
     {
         $request->loadMissing(['category', 'assistant']);
 
@@ -28,6 +32,9 @@ class NotificationCenter
                 'employeeName' => $request->employee_snapshot['name'],
                 'assistantName' => $request->assistant?->name ?? '',
                 'categoryName' => $request->category->name,
+                'employeeRoom' => (string) ($request->employee_snapshot['room'] ?? ''),
+                'messageId' => $message?->id,
+                'preview' => $message?->previewFor($recipient),
             ],
         ]);
 

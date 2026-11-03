@@ -26,6 +26,8 @@ class AppNotificationResource extends JsonResource
             'employeeName' => $this->data['employeeName'],
             'assistantName' => $this->data['assistantName'],
             'categoryName' => $this->data['categoryName'],
+            'employeeRoom' => $this->data['employeeRoom'] ?? null,
+            'preview' => $this->data['preview'] ?? null,
             'createdAt' => $this->created_at->toIso8601ZuluString(),
             'isRead' => $this->read_at !== null,
         ];

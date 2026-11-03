@@ -2,11 +2,13 @@
 
 /*
  * Push notification text, localized for the recipient (decision #5).
+ * :employee is the employee's first name; message types use `body_preview`
+ * when the message text is available (contract v3 §8).
  */
 return [
     'new_request' => [
         'title' => 'New request',
-        'body' => ':employee requested :category',
+        'body' => ':employee Sir (:room) requested :category',
     ],
     'request_accepted' => [
         'title' => 'Request accepted',
@@ -22,14 +24,25 @@ return [
     ],
     'request_cancelled' => [
         'title' => 'Request cancelled',
-        'body' => ':employee cancelled the :category request.',
+        'body' => ':employee Sir (:room) cancelled the :category request.',
+    ],
+    'completed_by_employee' => [
+        'title' => 'Request closed',
+        'body' => ':employee Sir (:room) marked the :category request as done.',
     ],
     'message_received' => [
-        'title' => 'New message',
+        'title' => 'Message from :assistant',
         'body' => ':assistant sent you a message about :category.',
+        'body_preview' => ':preview',
     ],
     'reply_received' => [
-        'title' => 'New reply',
-        'body' => ':employee replied on the :category request.',
+        'title' => 'Reply from :employee Sir (:room)',
+        'body' => ':employee Sir replied on the :category request.',
+        'body_preview' => ':preview',
+    ],
+    'request_update' => [
+        'title' => 'Update from :employee Sir (:room)',
+        'body' => ':employee Sir sent new information about the :category request.',
+        'body_preview' => ':preview',
     ],
 ];

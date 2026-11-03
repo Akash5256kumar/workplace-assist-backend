@@ -22,7 +22,8 @@ use Illuminate\Http\UploadedFile;
 
 /**
  * Optional communication inside a request (FR-06, FR-14, FR-22–24):
- * assistant quick replies, free text and voice; short employee text replies.
+ * assistant quick replies; free text and voice from both sides (contract v3
+ * §3). Employee messages on an accepted task must be acknowledged (§5).
  */
 class RequestMessaging
 {
@@ -45,10 +46,11 @@ class RequestMessaging
             'kind' => MessageKind::Text,
             'text' => $trimmed,
             'processing_status' => ProcessingStatus::Processing,
+            'needs_ack' => $this->needsAcknowledgement($request, $sender),
         ]);
 
-        // Employee replies are read out to the assistant (decision #3);
-        // assistant free text is translated to English (decision #8).
+        // Employee text is translated and read out to the assistant (decision #3);
+        // assistant free text is translated for the employee (decision #8).
         $sender->isEmployee()
             ? GenerateReplyAudio::dispatch($message->id)->afterCommit()
             : TranslateAssistantText::dispatch($message->id)->afterCommit();
@@ -80,9 +82,9 @@ class RequestMessaging
         return $message;
     }
 
-    public function sendVoice(User $assistant, ServiceRequest $request, UploadedFile $file, int $durationMs): RequestMessage
+    public function sendVoice(User $sender, ServiceRequest $request, UploadedFile $file, int $durationMs): RequestMessage
     {
-        $this->requireMessageable($request, $assistant);
+        $this->requireMessageable($request, $sender);
         if ($durationMs < (int) config('workplace.requests.voice_min_ms') || $durationMs > (int) config('workplace.requests.voice_max_ms') + 1000) {
             throw new ApiException(ErrorCode::InvalidAudio);
         }
@@ -90,12 +92,13 @@ class RequestMessaging
         // The original recording is kept whatever happens to processing (§11.1).
         $path = $this->audio->put('voice/'.$request->id, (string) $file->get(), $file->getClientOriginalExtension() ?: 'wav');
         $message = $request->messages()->create([
-            'sender_id' => $assistant->id,
-            'sender_role' => $assistant->role,
+            'sender_id' => $sender->id,
+            'sender_role' => $sender->role,
             'kind' => MessageKind::Voice,
             'audio_path' => $path,
             'audio_duration_ms' => $durationMs,
             'processing_status' => ProcessingStatus::Processing,
+            'needs_ack' => $this->needsAcknowledgement($request, $sender),
         ]);
         ProcessVoiceMessage::dispatch($message->id)->afterCommit();
         $this->scheduleFallbackNotification($message);
@@ -126,10 +129,24 @@ class RequestMessaging
         if ($claimed !== 1) {
             return;
         }
+        $message->refresh();
         $request = $message->request()->with(['employee', 'assistant'])->firstOrFail();
-        $message->sender_role === UserRole::Employee
-            ? $this->notifications->notify($request->assistant, NotificationType::ReplyReceived, $request)
-            : $this->notifications->notify($request->employee, NotificationType::MessageReceived, $request);
+        if ($message->sender_role !== UserRole::Employee) {
+            $this->notifications->notify($request->employee, NotificationType::MessageReceived, $request, $message);
+
+            return;
+        }
+        // New information on an accepted task rings the assistant (contract v3 §5).
+        $type = $message->needs_ack ? NotificationType::RequestUpdate : NotificationType::ReplyReceived;
+        $this->notifications->notify($request->assistant, $type, $request, $message);
+    }
+
+    /**
+     * Contract v3 §5: employee messages on an accepted task need the assistant's acknowledgement.
+     */
+    private function needsAcknowledgement(ServiceRequest $request, User $sender): bool
+    {
+        return $sender->isEmployee() && $request->status === RequestStatus::Accepted;
     }
 
     private function scheduleFallbackNotification(RequestMessage $message): void

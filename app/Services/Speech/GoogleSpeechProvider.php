@@ -97,18 +97,27 @@ class GoogleSpeechProvider implements SpeechToText, TextToSpeech, Translator
         return preg_match_all($pattern, $text) / $letters;
     }
 
-    public function toEnglish(string $text, ?string $sourceLanguage = null): array
+    public function translate(string $text, string $target, ?string $source = null): array
     {
+        if ($source === $target) {
+            return ['text' => $text, 'sourceLanguage' => $source];
+        }
+
         $response = Http::timeout(30)->post('https://translation.googleapis.com/language/translate/v2?key='.$this->apiKey, array_filter([
             'q' => $text,
-            'target' => 'en',
-            'source' => $sourceLanguage,
+            'target' => $target,
+            'source' => $source,
             'format' => 'text',
         ]))->throw();
 
+        $detected = $source ?? substr((string) $response->json('data.translations.0.detectedSourceLanguage', $target), 0, 2);
+        if ($detected === $target) {
+            return ['text' => $text, 'sourceLanguage' => $detected];
+        }
+
         return [
             'text' => html_entity_decode((string) $response->json('data.translations.0.translatedText'), ENT_QUOTES),
-            'sourceLanguage' => $sourceLanguage ?? (string) $response->json('data.translations.0.detectedSourceLanguage', 'en'),
+            'sourceLanguage' => $detected,
         ];
     }
 }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\DeclineReason;
 use App\Enums\RequestStatus;
+use App\Support\PersonName;
 use Database\Factories\ServiceRequestFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * An office assistance request (FR-03). Named ServiceRequest to avoid clashing with HTTP Request.
  */
 #[Table('requests')]
-#[Fillable(['request_number', 'employee_id', 'assistant_id', 'category_id', 'location_id', 'employee_snapshot', 'additional_note', 'quantity', 'guest_count', 'status', 'accepted_at', 'completed_at', 'declined_at', 'cancelled_at', 'decline_reason', 'decline_note', 'idempotency_key', 'assistant_notified_at'])]
+#[Fillable(['request_number', 'employee_id', 'assistant_id', 'category_id', 'location_id', 'employee_snapshot', 'additional_note', 'instructions_translation', 'instructions_translation_language', 'quantity', 'guest_count', 'status', 'accepted_at', 'completed_at', 'completed_by', 'declined_at', 'cancelled_at', 'decline_reason', 'decline_note', 'idempotency_key', 'assistant_notified_at'])]
 class ServiceRequest extends Model
 {
     /** @use HasFactory<ServiceRequestFactory> */
@@ -41,7 +42,24 @@ class ServiceRequest extends Model
             'declined_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'assistant_notified_at' => 'datetime',
+            'completed_by' => 'integer',
         ];
+    }
+
+    /**
+     * The one-tap bell ("call me to my cabin").
+     */
+    public function isCall(): bool
+    {
+        return $this->category?->icon_key === RequestCategory::CALL_ICON;
+    }
+
+    /**
+     * First word of the snapshot name, used as "{first name} Sir".
+     */
+    public function employeeFirstName(): string
+    {
+        return PersonName::first((string) ($this->employee_snapshot['name'] ?? ''));
     }
 
     /**

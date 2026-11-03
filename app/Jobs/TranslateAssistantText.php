@@ -12,7 +12,8 @@ use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /**
- * Assistant free text (Bengali / Hindi / English) → English (decision #8).
+ * Assistant free text (Bengali / Hindi / English) → the employee's language
+ * (decision #8, contract v3 §4).
  */
 class TranslateAssistantText implements ShouldQueue
 {
@@ -30,10 +31,12 @@ class TranslateAssistantText implements ShouldQueue
     public function handle(Translator $translator, RequestMessaging $messaging): void
     {
         $message = RequestMessage::query()->with('request')->findOrFail($this->messageId);
-        $translation = $translator->toEnglish((string) $message->text);
+        $target = $message->recipient()->preferred_language->value;
+        $translation = $translator->translate((string) $message->text, $target);
         $message->update([
             'source_language' => $translation['sourceLanguage'],
             'translated_text' => $translation['text'],
+            'translation_language' => $target,
             'processing_status' => ProcessingStatus::Completed,
         ]);
         $messaging->notifyRecipient($message);

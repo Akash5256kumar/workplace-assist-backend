@@ -39,6 +39,12 @@ class DatabaseSeeder extends Seeder
         foreach ($categories as $order => [$icon, $en, $bn, $hi]) {
             RequestCategory::query()->updateOrCreate(['icon_key' => $icon], ['name' => compact('en', 'bn', 'hi'), 'sort_order' => $order + 1, 'is_active' => true]);
         }
+        // The one-tap bell (contract v3 §1); also inserted by a migration for the pilot server.
+        RequestCategory::query()->updateOrCreate(['icon_key' => RequestCategory::CALL_ICON], [
+            'name' => ['en' => 'Call to cabin', 'bn' => 'কেবিনে ডাকছেন', 'hi' => 'केबिन में बुला रहे हैं'],
+            'sort_order' => 0,
+            'is_active' => true,
+        ]);
 
         $replies = [
             ['on_my_way', 'On my way', 'আসছি', 'आ रहा हूँ'],

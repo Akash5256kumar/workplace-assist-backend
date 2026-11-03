@@ -8,9 +8,12 @@ use App\Enums\ProcessingStatus;
 use App\Enums\RequestStatus;
 use App\Events\RequestUpdated;
 use App\Jobs\CancelIncomingRequestAlert;
+use App\Jobs\CancelRequestUpdateAlert;
 use App\Jobs\GenerateRequestAudio;
 use App\Jobs\NotifyNewRequest;
+use App\Jobs\TranslateRequestInstructions;
 use App\Models\RequestCategory;
+use App\Models\RequestMessage;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Support\ApiException;
@@ -92,6 +95,10 @@ class RequestLifecycle
             return $request;
         });
 
+        // Queued before the audio so the incoming alert can usually carry the translation.
+        if ($request->additional_note !== null) {
+            TranslateRequestInstructions::dispatch($request->id)->afterCommit();
+        }
         // Audio is generated asynchronously; creation never waits for TTS (§10.5).
         GenerateRequestAudio::dispatch($request->id)->afterCommit();
         // Decision #5: the assistant is notified once — when the audio is ready, or after the wait.
@@ -99,6 +106,20 @@ class RequestLifecycle
         RequestUpdated::dispatch($request->id, $request->employee_id, $request->assistant_id);
 
         return $request;
+    }
+
+    /**
+     * Contract v3 §1: the one-tap bell — a normal request in the `call` category,
+     * with the same location, active-category and double-tap rules.
+     */
+    public function createCall(User $employee, ?string $idempotencyKey): ServiceRequest
+    {
+        $category = RequestCategory::query()->where('icon_key', RequestCategory::CALL_ICON)->first();
+        if ($category === null) {
+            throw new ApiException(ErrorCode::CategoryInactive);
+        }
+
+        return $this->create($employee, $category->id, null, $idempotencyKey);
     }
 
     public function accept(User $assistant, ServiceRequest $request): ServiceRequest
@@ -130,12 +151,20 @@ class RequestLifecycle
         }, fn (ServiceRequest $updated) => $this->notifications->notify($updated->employee, NotificationType::RequestDeclined, $updated));
     }
 
-    public function complete(User $assistant, ServiceRequest $request): ServiceRequest
+    /**
+     * The assigned assistant completes an accepted task; the owning employee may
+     * also close it while pending or accepted (contract v3 §2). The other party is told.
+     */
+    public function complete(User $actor, ServiceRequest $request): ServiceRequest
     {
-        return $this->transition($request, $assistant, function (ServiceRequest $locked): void {
-            $this->requireStatus($locked, [RequestStatus::Accepted]);
-            $locked->fill(['status' => RequestStatus::Completed, 'completed_at' => now()]);
-        }, fn (ServiceRequest $updated) => $this->notifications->notify($updated->employee, NotificationType::RequestCompleted, $updated));
+        $byEmployee = $actor->isEmployee();
+
+        return $this->transition($request, $actor, function (ServiceRequest $locked) use ($actor, $byEmployee): void {
+            $this->requireStatus($locked, $byEmployee ? [RequestStatus::Pending, RequestStatus::Accepted] : [RequestStatus::Accepted]);
+            $locked->fill(['status' => RequestStatus::Completed, 'completed_at' => now(), 'completed_by' => $actor->id]);
+        }, fn (ServiceRequest $updated) => $byEmployee
+            ? $this->notifications->notify($updated->assistant, NotificationType::CompletedByEmployee, $updated)
+            : $this->notifications->notify($updated->employee, NotificationType::RequestCompleted, $updated));
     }
 
     /**
@@ -147,6 +176,19 @@ class RequestLifecycle
             $this->requireStatus($locked, [RequestStatus::Pending, RequestStatus::Accepted]);
             $locked->fill(['status' => RequestStatus::Cancelled, 'cancelled_at' => now()]);
         }, fn (ServiceRequest $updated) => $this->notifications->notify($updated->assistant, NotificationType::RequestCancelled, $updated));
+    }
+
+    /**
+     * Contract v3 §5: the assistant has seen the employee's new information.
+     * Idempotent; allowed in any status. Always silences the update alarm.
+     */
+    public function acknowledgeUpdates(ServiceRequest $request): ServiceRequest
+    {
+        $this->markUpdatesAcknowledged($request);
+        CancelRequestUpdateAlert::dispatch($request->id);
+        event(RequestUpdated::for($request));
+
+        return $request;
     }
 
     /**
@@ -183,9 +225,25 @@ class RequestLifecycle
         if ($from === RequestStatus::Pending) {
             CancelIncomingRequestAlert::dispatch($updated->id);
         }
+        // Leaving Accepted closes open updates and silences their alarm (contract v3 §2, §5).
+        if ($from === RequestStatus::Accepted && $this->markUpdatesAcknowledged($updated) > 0) {
+            CancelRequestUpdateAlert::dispatch($updated->id);
+        }
         RequestUpdated::dispatch($updated->id, $updated->employee_id, $updated->assistant_id);
 
         return $updated;
+    }
+
+    /**
+     * @return int Number of messages newly acknowledged.
+     */
+    private function markUpdatesAcknowledged(ServiceRequest $request): int
+    {
+        return RequestMessage::query()
+            ->where('request_id', $request->id)
+            ->where('needs_ack', true)
+            ->whereNull('acknowledged_at')
+            ->update(['acknowledged_at' => now()]);
     }
 
     /**

@@ -81,8 +81,9 @@ class AdminPanelTest extends TestCase
         $this->get("/admin/requests/{$request->id}")
             ->assertOk()
             ->assertSee($request->request_number)
-            ->assertSee('Akash Kumar ne tea ka request bheja hai')
-            ->assertSee('English translation')
+            ->assertSee('Akash Sir, ')
+            ->assertSee('ne 2 tea ka request bheja hai')
+            ->assertSee('Translation (EN)')
             ->assertSee('<audio', false);
     }
 
