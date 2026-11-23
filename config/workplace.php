@@ -37,7 +37,8 @@ return [
 
     'notifications' => [
         // Decision #5: wait for TTS / translation, then push once regardless.
-        'wait_for_processing_seconds' => 10,
+        // 3 s (was 10): the alarm uses a fixed sound, so a fast ring matters more.
+        'wait_for_processing_seconds' => 3,
     ],
 
     'speech' => [
@@ -55,6 +56,8 @@ return [
         // "log" or "fcm" (needs FIREBASE_CREDENTIALS).
         'driver' => env('PUSH_DRIVER', 'log'),
         'android_channel' => 'requests',
+        // Push jobs run on their own queue (deploy/workplace-push.service).
+        'queue' => 'push',
     ],
 
     'audio' => [

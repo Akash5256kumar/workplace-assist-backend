@@ -27,7 +27,11 @@ class CancelIncomingRequestAlert implements ShouldQueue
     /**
      * @param  int|null  $assistantId  whose devices to silence; defaults to the request's assistant
      */
-    public function __construct(public readonly int $requestId, public readonly ?int $assistantId = null) {}
+    public function __construct(public readonly int $requestId, public readonly ?int $assistantId = null)
+    {
+        // Own queue + worker: a ring never waits behind slow TTS / speech jobs.
+        $this->onQueue(config('workplace.push.queue'));
+    }
 
     public function handle(PushSender $sender): void
     {

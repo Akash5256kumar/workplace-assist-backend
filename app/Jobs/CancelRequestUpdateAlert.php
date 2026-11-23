@@ -24,7 +24,11 @@ class CancelRequestUpdateAlert implements ShouldQueue
      */
     public array $backoff = [2, 10];
 
-    public function __construct(public readonly int $requestId) {}
+    public function __construct(public readonly int $requestId)
+    {
+        // Own queue + worker: a ring never waits behind slow TTS / speech jobs.
+        $this->onQueue(config('workplace.push.queue'));
+    }
 
     public function handle(PushSender $sender): void
     {

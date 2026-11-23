@@ -1,0 +1,17 @@
+[Unit]
+Description=Workplace Assist push worker (incoming-request rings, cancels, notifications)
+After=network.target redis-server.service mysql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/workplace-assist-backend
+# Only the "push" queue, polled every second, so a ring never waits behind TTS / speech.
+ExecStart=/usr/bin/php8.4 artisan queue:work redis --queue=push --sleep=1 --tries=3 --max-time=3600 --memory=64
+Restart=always
+RestartSec=2
+# Shared 1 GB droplet: push jobs are tiny.
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target

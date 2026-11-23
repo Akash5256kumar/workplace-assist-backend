@@ -28,7 +28,11 @@ class SendPushNotification implements ShouldQueue
      */
     public array $backoff = [5, 30];
 
-    public function __construct(public readonly int $notificationId) {}
+    public function __construct(public readonly int $notificationId)
+    {
+        // Own queue + worker: a ring never waits behind slow TTS / speech jobs.
+        $this->onQueue(config('workplace.push.queue'));
+    }
 
     public function handle(PushSender $sender): void
     {

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\Language;
+use App\Jobs\GenerateRequestAudio;
+use App\Jobs\NotifyNewRequest;
 use App\Jobs\SendPushNotification;
 use App\Models\AppNotification;
 use App\Models\Device;
@@ -10,6 +12,7 @@ use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Services\Push\PushMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class IncomingAlertTest extends TestCase
@@ -44,6 +47,16 @@ class IncomingAlertTest extends TestCase
     private function pushesOfType(string $type): array
     {
         return array_values(array_filter($this->sentPushes, fn (array $push) => ($push['message']->data['type'] ?? null) === $type));
+    }
+
+    public function test_rings_go_on_the_push_queue_not_behind_speech_jobs(): void
+    {
+        Queue::fake();
+
+        $this->createRequest();
+
+        Queue::assertPushedOn('push', NotifyNewRequest::class);
+        Queue::assertPushed(GenerateRequestAudio::class, fn (GenerateRequestAudio $job) => $job->queue === null);
     }
 
     public function test_new_request_rings_the_assistant_with_a_data_only_alert(): void
