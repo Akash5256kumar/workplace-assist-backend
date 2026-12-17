@@ -54,7 +54,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: pilot
-      url: https://workplace.139.59.24.22.nip.io
+      url: https://workplace.welovegoogle.ai
     steps:
       - uses: actions/checkout@v4
 
@@ -66,4 +66,7 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
 
       - name: Deploy
+        env:
+          SERVER: ${{ secrets.DEPLOY_SERVER }}
+          APP_DIR: ${{ vars.DEPLOY_APP_DIR || '/var/www/workplace-assist-backend' }}
         run: ./deploy/deploy.sh
